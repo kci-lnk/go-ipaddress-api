@@ -10,8 +10,11 @@ import (
 )
 
 type IPData struct {
-	v4 *xdb.Searcher
-	v6 *xdb.Searcher
+	// Each lock protects the file offset across the entire Search call.
+	v4Mu sync.Mutex
+	v4   *xdb.Searcher
+	v6Mu sync.Mutex
+	v6   *xdb.Searcher
 }
 
 var (
@@ -91,9 +94,13 @@ func (d *IPData) Lookup(ip string) (*LookupResult, error) {
 	var err error
 
 	if isV6 && d.v6 != nil {
+		d.v6Mu.Lock()
 		region, err = d.v6.Search(ip)
+		d.v6Mu.Unlock()
 	} else if d.v4 != nil {
+		d.v4Mu.Lock()
 		region, err = d.v4.Search(ip)
+		d.v4Mu.Unlock()
 	}
 
 	if err != nil {
